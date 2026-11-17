@@ -42,6 +42,9 @@ def probe_lines(
             bind_ap_to_arc=False,
             ap_local=ap + d_ap,
             ml_local=ml + d_ml,
+            # resolved_angles already added the bias
+            ap_bias=0.0,
+            ml_bias=0.0,
         )
         state = replace(state, probes={**state.probes, name: probe})
     pose = ProbePose.from_planning_state(state, name, catalog=catalog)
