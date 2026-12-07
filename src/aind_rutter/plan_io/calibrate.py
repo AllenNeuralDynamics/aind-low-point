@@ -301,57 +301,79 @@ def write_config(
 
 @dataclass
 class Args:
-    """Command-line arguments for ``rutter-calibrate``."""
+    """Add probe calibrations to a config, writing a calibrated copy.
+
+    Each calibration is keyed by the probe's serial (the SN in points_SN*.csv);
+    every probe to calibrate needs a serial, from --probe or --match-plan.
+    --match-plan pairs each serial with the planned probe nearest its fitted
+    angles and prints how far apart they are; --probe pins a pair.
+
+    Example, serials matched to the plan the rig was dialed to:
+
+      rutter-calibrate config.yml CSVCalibrations/log_20261023_103727 \\
+        --reticle-from calibration_info_sws2_2026_07_03T08_08_00.xlsx \\
+        --match-plan config.plan.yml --out config-calibrated.yml
+
+    The reticle is required for parallax directories: --reticle-from a
+    workbook, --reticle with --reticle-offset, or --reticle alone if the
+    config already declares it. Sources are written through the config's
+    paths: name that contains them, or a new one (--path-name), so another
+    machine points that name at its own folder in its paths.yml."""
 
     config: tyro.conf.Positional[Path]
     """Config YAML to add the calibration to."""
 
     sources: tyro.conf.Positional[tuple[Path, ...]]
-    """Calibration sources, oldest first: parallax directories
-    (``points_SN*.csv``, ``transM_SN*.csv``) and manual workbooks (.xlsx)."""
+    """At least one calibration source, oldest first: parallax directories
+    (points_SN*.csv, transM_SN*.csv) and manual workbooks (.xlsx). Later
+    sources win per serial."""
 
     out: Path | None = None
-    """Where to write the calibrated config."""
+    """Where to write the calibrated config; give this or --in-place."""
 
     in_place: bool = False
-    """Overwrite ``config`` instead of writing ``--out``."""
+    """Overwrite the config instead of writing --out."""
 
     reticle: str | None = None
-    """Reticle the parallax directories were taken against; with neither
-    ``--reticle-from`` nor ``--reticle-offset`` it must already be declared in
-    the config."""
+    """Reticle name the parallax directories were taken against; alone, the
+    config must already declare it, else give --reticle-offset with it."""
 
     reticle_from: Path | None = None
     """Manual-calibration workbook (.xlsx) whose metadata states the reticle's
-    name, offset and rotation."""
+    name, offset and rotation; the easiest way to give the reticle."""
 
     reticle_offset: tuple[float, float, float] | None = None
-    """Reticle offset, RAS mm, to declare it with."""
+    """Reticle offset, RAS mm, to declare the --reticle name with."""
 
     reticle_rotation: float = 0.0
-    """Reticle rotation about z (deg), with ``--reticle-offset``."""
+    """Reticle rotation about z (deg), with --reticle-offset."""
 
     probe: Annotated[tuple[str, ...], tyro.conf.UseAppendAction] = ()
-    """``PROBE=CODE`` for one probe; repeatable. Wins over ``--match-plan``."""
+    """PROBE=SERIAL, e.g. PL=50197: the config's probe name and the
+    manipulator serial it was calibrated on; repeatable. Wins over
+    --match-plan."""
 
     match_plan: Path | None = None
-    """Plan YAML whose angles the remaining probes' codes are matched to."""
+    """Plan YAML (e.g. the config's .plan.yml) to identify probes by: each
+    serial not given by --probe goes to the planned probe nearest its fitted
+    AP/ML angles. Check the printed distances against the rig."""
 
     paths: Annotated[tuple[Path, ...], tyro.conf.UseAppendAction] = ()
-    """Paths file locating the config's ``paths:`` names; repeatable."""
+    """Paths file locating the config's paths: names; repeatable."""
 
     path: Annotated[tuple[str, ...], tyro.conf.UseAppendAction] = ()
-    """``NAME=DIR`` for one ``paths:`` name; repeatable."""
+    """NAME=DIR for a paths: name the config already declares; repeatable."""
 
     path_name: str = "calibrations"
-    """``paths:`` name to declare for sources no name in the config contains."""
+    """paths: name to declare when no name in the config contains the
+    sources."""
 
     offline: bool = False
     """Fetch nothing while checking the result."""
 
 
 def main() -> None:
-    args = tyro.cli(Args)
+    args = tyro.cli(Args, prog="rutter-calibrate")
     try:
         run(args)
     except (OSError, ValueError, LookupError, KeyError) as e:
