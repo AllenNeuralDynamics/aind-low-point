@@ -15,6 +15,7 @@ from aind_rutter.plan_io.insertion_tracks import (
     SHANK_HALF_WIDTH_MM,
     PlacedTrack,
     Track,
+    best_hole,
     bore_clearance,
     fit_implants,
     lines_clearance,
@@ -63,6 +64,14 @@ def test_clearance_is_the_gap_to_the_bore_wall() -> None:
         RADIUS
     )
     assert bore_clearance(p, DOWN, hole, np.array([-0.5, 0.0, 0.0])) < 0
+
+
+def test_a_probe_is_in_the_hole_it_threads_where_the_implant_was_placed() -> None:
+    line = (HOLES[1].ref_point + UP, DOWN)
+    assert best_hole([line], HOLES) == 1
+    # Placed so hole 2 sits where hole 1 was designed, the same line threads 2.
+    shift = HOLES[1].ref_point - HOLES[2].ref_point
+    assert best_hole([line], HOLES, shift) == 2
 
 
 def _track(subject: str, manipulator: str, k: int, offset: np.ndarray) -> PlacedTrack:

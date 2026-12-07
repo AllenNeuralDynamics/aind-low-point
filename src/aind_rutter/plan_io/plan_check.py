@@ -90,6 +90,7 @@ def check_plan(
     angle_step_deg: float = 1.5,
     margin_mm: float = 0.04,
     landing: Mapping[str, tuple[float, float]] | None = None,
+    planned_shift: NDArray[np.floating] | None = None,
 ) -> tuple[dict[str, int], dict[str, list[ProbeCheck]]]:
     """Per implant placement (``shifts``: label → LPS shift, or per-probe shifts
     as label → {probe: shift}), each probe's clearance in its planned hole, its
@@ -98,11 +99,15 @@ def check_plan(
 
     ``landing`` gives each probe's expected AP and ML off plan once dialed;
     the off-angle steps are taken about it. The planned hole is the one each
-    probe clears best at the design position and planned angles.
+    probe clears best at the planned angles with the implant moved by
+    ``planned_shift``, where the plan was made; the design position without it.
     """
     names = list(state.probes)
     land = {n: (landing or {}).get(n, (0.0, 0.0)) for n in names}
-    hole_of = {n: best_hole(probe_lines(state, catalog, n), holes) for n in names}
+    hole_of = {
+        n: best_hole(probe_lines(state, catalog, n), holes, planned_shift)
+        for n in names
+    }
     nominal = {n: probe_lines(state, catalog, n, *land[n]) for n in names}
     steps = (-angle_step_deg, 0.0, angle_step_deg)
     off = {

@@ -29,6 +29,7 @@ from typing import Annotated, Any
 import numpy as np
 import tyro
 import yaml
+from numpy.typing import NDArray
 
 from aind_rutter.config.locations import Locator, parse_overrides
 from aind_rutter.plan_io.insertion_tracks import ErrorModel
@@ -225,6 +226,19 @@ def _assignment(items: tuple[str, ...]) -> dict[str, str]:
     return out
 
 
+def _implant_translation(cfg: Any) -> NDArray[np.floating]:
+    """Where the config puts the implant, as an LPS shift from the bores file's
+    frame. A rotation in the placement is left out: it moves a bore far less
+    than holes are apart, and this only picks which hole a probe is in."""
+    from aind_rutter.build.transforms import compile_all_transforms
+    from aind_rutter.plan_io.locate_implant import TRANSFORM_KEY
+
+    compiled = compile_all_transforms(cfg.transforms or {})
+    if TRANSFORM_KEY not in compiled:
+        return np.zeros(3)
+    return np.asarray(compiled[TRANSFORM_KEY].rotate_translate[1], float)
+
+
 def check(args: Check) -> None:
     from aind_rutter.build.assemble import build_runtime_from_config
     from aind_rutter.config import ConfigModel, PlanningModel
@@ -306,6 +320,7 @@ def check(args: Check) -> None:
         args.angle_step_deg,
         args.margin_mm,
         landing,
+        _implant_translation(cfg),
     )
     if landing:
         print("Probes land at the dialed arc plus their own AP bias:")

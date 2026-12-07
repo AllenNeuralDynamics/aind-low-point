@@ -204,9 +204,14 @@ def lines_clearance(
     )
 
 
-def best_hole(lines: Sequence[Line], holes: Mapping[int, Any]) -> int:
-    """The hole the lines clear best with the implant where designed."""
-    return max(holes, key=lambda k: lines_clearance(lines, holes[k]))
+def best_hole(
+    lines: Sequence[Line],
+    holes: Mapping[int, Any],
+    shift: NDArray[np.floating] | None = None,
+) -> int:
+    """The hole the lines clear best with the implant moved by ``shift``, or
+    where designed."""
+    return max(holes, key=lambda k: lines_clearance(lines, holes[k], shift))
 
 
 @dataclass(frozen=True)
