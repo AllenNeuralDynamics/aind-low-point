@@ -290,3 +290,37 @@ def test_place_replaces_the_placement_a_config_already_has(
     )
     with pytest.raises(ValueError, match="sitk_file"):
         place(Place(config=config, fit=fit))
+
+
+def test_an_off_plan_step_tilts_a_biased_probe_from_where_it_lands() -> None:
+    from aind_rutter.domain.plan import PlanningState, ProbePlan
+    from aind_rutter.domain.rig import ArcRig, Kinematics
+    from aind_rutter.plan_io.plan_check import probe_lines
+
+    def lines(probe: ProbePlan, d_ap: float = 0.0, d_ml: float = 0.0):
+        state = PlanningState(
+            kinematics=Kinematics(arc_angles={"a": 10.0}, rig=ArcRig()),
+            probes={"P": probe},
+            target_index={"target:x": np.array([1.0, -2.0, 3.0])},
+        )
+        return probe_lines(state, None, "P", d_ap, d_ml)
+
+    biased = ProbePlan(
+        kind="2.4",
+        arc_id="a",
+        ml_local=5.0,
+        ap_bias=3.0,
+        ml_bias=-1.0,
+        target_key="target:x",
+    )
+    landed = ProbePlan(
+        kind="2.4",
+        arc_id=None,
+        bind_ap_to_arc=False,
+        ap_local=13.5,
+        ml_local=4.25,
+        target_key="target:x",
+    )
+    for (p, d), (q, e) in zip(lines(biased, 0.5, 0.25), lines(landed), strict=True):
+        np.testing.assert_allclose(p, q, atol=1e-9)
+        np.testing.assert_allclose(d, e, atol=1e-9)
