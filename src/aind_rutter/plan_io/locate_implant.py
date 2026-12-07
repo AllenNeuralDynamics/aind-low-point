@@ -398,15 +398,34 @@ def configured_bores(holes_path: Path, cfg: Any) -> dict[int, Bore]:
     return {k: b.moved(np.asarray(R), np.asarray(t)) for k, b in bores.items()}
 
 
-def located_config(written: str, fit: ImplantFit, implant: str) -> str:
-    """``written`` with ``fit`` appended to ``implant_to_lps`` and the implant
-    asset placed by it; every other block kept as written."""
+RIGID_STEPS = frozenset({"translate_mm", "rotate_euler_deg"})
+
+
+def located_config(
+    written: str, fit: ImplantFit, implant: str, replace: bool = False
+) -> str:
+    """``written`` with the implant asset placed by ``implant_to_lps`` and
+    ``fit`` added to it; every other block kept as written.
+
+    ``fit`` follows the config's own steps, as a move from where the config
+    puts the implant, unless ``replace``: then it is the whole placement,
+    measured from the bores file's frame, and the config's steps are dropped.
+    Those may only be rigid steps, which an earlier placement wrote; anything
+    else (a registration) is a frame the fit was not measured in."""
     from aind_rutter.plan_io.roundtrip import replace_top_level_block
 
     raw = yaml.safe_load(written) or {}
     transforms = dict(raw.get("transforms") or {})
     prior = transforms.get(TRANSFORM_KEY) or {}
     steps = prior.get("sequence", [prior] if "kind" in prior else [])
+    if replace:
+        other = sorted({s.get("kind") for s in steps} - RIGID_STEPS)
+        if other:
+            raise ValueError(
+                f"{TRANSFORM_KEY} has {', '.join(map(str, other))} steps; a fit "
+                "measured from the bores file's frame cannot replace them"
+            )
+        steps = []
     transforms[TRANSFORM_KEY] = {"sequence": [*steps, *fit.as_ops()]}
     text = replace_top_level_block(written, "transforms", transforms)
     found = [a for a in raw.get("assets") or [] if a.get("key") == implant]

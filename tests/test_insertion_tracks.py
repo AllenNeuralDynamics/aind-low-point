@@ -255,3 +255,29 @@ def test_place_writes_each_fitted_subjects_config(tmp_path: Path) -> None:
     assert move["delta"] == pytest.approx([-0.1, -0.2, 0.3]), "RAS to LPS"
     with pytest.raises(ValueError, match="fits no subject"):
         place(Place(config=config, fit=fit, subject=("c",)))
+
+
+def test_place_replaces_the_placement_a_config_already_has(
+    tmp_path: Path,
+) -> None:
+    from aind_rutter.plan_io.cli_tracks import Place, place
+
+    config = tmp_path / "set.yml"
+    config.write_text(
+        "assets:\n- key: implant\n  src: implant.obj\n  transform: implant_to_lps\n"
+        "transforms:\n  implant_to_lps:\n    sequence:\n"
+        "    - {kind: translate_mm, delta: [1.0, 1.0, 1.0]}\n"
+    )
+    fit = tmp_path / "fit.yml"
+    fit.write_text("subjects:\n  a: {implant_shift_RAS_mm: [0.1, 0.2, 0.3]}\n")
+    place(Place(config=config, fit=fit))
+    written = yaml.safe_load((tmp_path / "set-a.yml").read_text())
+    (move,) = written["transforms"]["implant_to_lps"]["sequence"]
+    assert move["delta"] == pytest.approx([-0.1, -0.2, 0.3])
+
+    config.write_text(
+        "assets:\n- key: implant\n  src: implant.obj\n  transform: implant_to_lps\n"
+        "transforms:\n  implant_to_lps: {kind: sitk_file, path: reg.h5}\n"
+    )
+    with pytest.raises(ValueError, match="sitk_file"):
+        place(Place(config=config, fit=fit))

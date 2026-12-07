@@ -111,9 +111,9 @@ class Check:
     """Where to write the dial sheet and checks as YAML."""
 
     configs: Path | None = None
-    """Folder to write, per fitted subject, the config with its implant moved
-    to the fit and each probe's offsets re-threaded, its plan, and the
-    collision gaps of that plan."""
+    """Folder to write, per fitted subject, the config with its implant at the
+    fit (replacing any placement it had) and each probe's offsets re-threaded,
+    its plan, and the collision gaps of that plan."""
 
     paths: Annotated[tuple[Path, ...], tyro.conf.UseAppendAction] = ()
     """Paths file locating the config's ``paths:`` names; repeatable."""
@@ -152,7 +152,8 @@ class Place:
     """Write a config with its implant moved to each fitted subject's position."""
 
     config: tyro.conf.Positional[Path]
-    """Config to move the implant of; its plan is kept as written."""
+    """Config to move the implant of; its plan is kept as written. The fit
+    replaces any placement the config already gives the implant."""
 
     fit: Path
     """``rutter-tracks locate`` output."""
@@ -384,7 +385,9 @@ def place(args: Place) -> None:
     stem = args.config.name.removesuffix(".yml")
     for subject in subjects:
         shift = from_ras(fitted[subject]["implant_shift_RAS_mm"])
-        text = located_config(written, ImplantFit(np.eye(3), shift, False), "implant")
+        text = located_config(
+            written, ImplantFit(np.eye(3), shift, False), "implant", replace=True
+        )
         path = folder / f"{stem}-{subject}.yml"
         path.write_text(text)
         print(f"{subject}: wrote {path}")
@@ -425,7 +428,9 @@ def _write_located(
         plan = rethreaded_plan(plan_raw, checks[subject])
         if sheet is not None:
             plan = dialed_plan(plan, sheet)
-        text = located_config(written, ImplantFit(np.eye(3), shift, False), "implant")
+        text = located_config(
+            written, ImplantFit(np.eye(3), shift, False), "implant", replace=True
+        )
         text = replace_top_level_block(text, "plan", plan)
         stem = f"{args.plan.name.removesuffix('.plan.yml')}-{subject}"
         config_path = args.configs / f"{stem}.yml"
