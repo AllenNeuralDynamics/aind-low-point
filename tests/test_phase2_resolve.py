@@ -155,3 +155,13 @@ def test_a_payload_names_its_kind(tmp_path: Path) -> None:
     path.write_text("{}")
     with pytest.raises(ValueError, match="not a pipeline payload"):
         payload_kind(path)
+
+
+def test_a_field_the_handoff_predates_is_listed_when_set() -> None:
+    recorded = Phase2Settings().model_dump(mode="json")
+    del recorded["structure_coverage"]
+    settings, changed = resolve_settings(recorded, environ={}, structure_coverage=True)
+    assert settings.structure_coverage
+    assert changed == {"structure_coverage": ("unrecorded", True)}
+    _, unchanged = resolve_settings(recorded, environ={})
+    assert unchanged == {}

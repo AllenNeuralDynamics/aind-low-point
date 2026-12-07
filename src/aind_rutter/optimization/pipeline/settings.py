@@ -573,7 +573,8 @@ def resolve_settings(
     **given: Any,
 ) -> tuple[Phase2Settings, dict[str, tuple[Any, Any]]]:
     """Settings for solving a handoff again, and each problem or solver field
-    that differs from the one recorded, as (recorded, now).
+    that differs from the one recorded, as (recorded, now); a field the handoff
+    does not record is listed when it differs from its default.
 
     Arguments rank first, then the environment, then the handoff's recorded
     problem and solver fields, then the defaults; so a re-solve keeps every
@@ -595,5 +596,12 @@ def resolve_settings(
         k: (v, now[k])
         for k, v in recorded.items()
         if k in names and k not in _RUN_FIELDS and v != now[k]
+    }
+    # A field newer than the handoff is compared with its default.
+    default = Phase2Settings.model_construct().model_dump(mode="json")
+    changed |= {
+        k: ("unrecorded", now[k])
+        for k in names
+        if k not in recorded and k not in _RUN_FIELDS and now[k] != default[k]
     }
     return settings, changed
