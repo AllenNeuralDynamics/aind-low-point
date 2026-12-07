@@ -25,6 +25,9 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.optimize import least_squares
 
+from aind_rutter.domain.pose import offsets_from_lowest_tip
+from aind_rutter.domain.probe_kinds import shank_tips_local
+
 # Half an NP 2.0 shank's width: a shank's centreline clears a bore by this less
 # than its edge does.
 SHANK_HALF_WIDTH_MM = 0.035
@@ -52,8 +55,9 @@ class Track:
 
     ``hole`` is ``None`` when the notes do not name it; the hole the track
     clears best at the design position is taken. ``spin_deg`` is the spin the
-    probe was set to; NewScale reads shank 1's tip, and the others follow at
-    the kind's pitch along the spun local y.
+    probe was set to; NewScale reads the lowest tip, the one parallax
+    calibrates, and the others follow at the kind's pitch along the spun
+    local y.
     """
 
     subject: str
@@ -88,16 +92,6 @@ def load_tracks(path: Path) -> list[Track]:
         )
         for r in rows
     ]
-
-
-def shank_tips_local(kind: str) -> NDArray[np.floating]:
-    """Each shank's tip in the probe frame, shank 1 at the origin."""
-    from aind_rutter.domain.probe_kinds import RECORDING_GEOMETRY
-
-    geom = RECORDING_GEOMETRY.get(kind)
-    if geom is None:
-        raise ValueError(f"no recording geometry for probe kind {kind!r}")
-    return np.array([[0.0, i * geom.shank_pitch_mm, 0.0] for i in range(geom.n_shanks)])
 
 
 def reticles_of(config: Path) -> dict[str, Any]:
@@ -159,7 +153,8 @@ def track_lines(track: Track, bank: Mapping[str, Any]) -> list[Line]:
     ap, ml = find_probe_angle(bank[track.manipulator].rotation)
     R = probe_rotation(ap, ml, track.spin_deg)
     return [
-        (placed.tip + R @ tip, placed.direction) for tip in shank_tips_local(track.kind)
+        (placed.tip + off, placed.direction)
+        for off in offsets_from_lowest_tip(R, shank_tips_local(track.kind))
     ]
 
 

@@ -316,3 +316,43 @@ def named_shank_tip_world(
         return tip
     index = min(max(0, int(shank_number) - 1), tips.shape[0] - 1)
     return tip + np.asarray(rotation, dtype=np.float64) @ tips[index]
+
+
+def lowest_shank_index(rotation: ArrayLike, local_tips: ArrayLike) -> int:
+    """Index of the tip lowest in subject S at ``rotation``: the shank parallax
+    calibrates, since its operator clicks the lowest tip in the reticle frame
+    and a calibration takes that frame as subject LPS."""
+    tips = np.asarray(local_tips, dtype=np.float64).reshape(-1, 3)
+    if len(tips) == 0:
+        return 0
+    return int(np.argmin(tips @ np.asarray(rotation, dtype=np.float64)[2]))
+
+
+def shank_height_spread_mm(rotation: ArrayLike, local_tips: ArrayLike) -> float:
+    """How far the highest tip sits above the lowest in subject S; near zero,
+    either end of the row could have been taken as the lowest."""
+    tips = np.asarray(local_tips, dtype=np.float64).reshape(-1, 3)
+    if len(tips) < 2:
+        return float("inf")
+    s = tips @ np.asarray(rotation, dtype=np.float64)[2]
+    return float(s.max() - s.min())
+
+
+def offsets_from_lowest_tip(
+    rotation: ArrayLike, local_tips: ArrayLike
+) -> NDArray[np.float64]:
+    """Each shank tip's offset (LPS mm) from the lowest at ``rotation``, the
+    tip a calibration reads."""
+    tips = np.asarray(local_tips, dtype=np.float64).reshape(-1, 3)
+    R = np.asarray(rotation, dtype=np.float64)
+    return (tips - tips[lowest_shank_index(R, tips)]) @ R.T
+
+
+def position_shank_number(
+    shank: Optional[int], rotation: ArrayLike, local_tips: ArrayLike
+) -> int:
+    """1-based position of the shank whose tip the calibration reads: ``shank``
+    when set, else the lowest at ``rotation``."""
+    if shank is not None:
+        return int(shank)
+    return lowest_shank_index(rotation, local_tips) + 1

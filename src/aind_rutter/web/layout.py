@@ -260,15 +260,14 @@ class LayoutMixin:
             hide_details=True,
             density="compact",
         )
-        # Hidden when the probe has only one shank — the dropdown would
-        # just show "1" and it'd waste a row.
+        # Hidden when the probe has only one shank, past the "lowest" entry.
         vuetify3.VSelect(
             v_model=("probe_position_bearing_shank",),
             items=("probe_shank_options",),
             label="Reported shank",
             hide_details=True,
             density="compact",
-            v_show=("probe_shank_options.length > 1",),
+            v_show=("probe_shank_options.length > 2",),
             classes="mt-1",
         )
         vuetify3.VDivider(classes="my-2")

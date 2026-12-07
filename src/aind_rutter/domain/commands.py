@@ -138,15 +138,13 @@ class SetProbeKind:
 
 @dataclass(frozen=True)
 class SetProbePositionBearingShank:
-    """Choose which shank's tip is the readout for tip-RAS / brain depth.
-
-    1-indexed (1..N where N is the probe's shank count). Pure metadata:
-    the kinematic chain still pivots on the recording-array centre, so
-    the probe doesn't move when this changes — only the readouts do.
+    """Choose which shank's tip the calibration reads, by 1-based position;
+    ``None`` is the lowest. The pose pivots on the recording-array centre, so
+    only the readouts and the NewScale tip move.
     """
 
     name: str
-    position_bearing_shank: int
+    position_bearing_shank: Optional[int]
 
 
 PlanningCommand = Union[
@@ -271,7 +269,8 @@ def apply_planning_command(ps: PlanningState, cmd: PlanningCommand) -> List[str]
 
     if isinstance(cmd, SetProbePositionBearingShank):
         plan = ps.probes[cmd.name]
-        plan.position_bearing_shank = int(cmd.position_bearing_shank)
+        n = cmd.position_bearing_shank
+        plan.position_bearing_shank = None if n is None else int(n)
         changed.add(cmd.name)
         return sorted(changed)
 

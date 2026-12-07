@@ -507,7 +507,11 @@ def build_plan_state_from_config(
             target_point_LPS=target_point_LPS,
             also_record=also_record,
             regions=tuple(probe_decl.regions),
-            position_bearing_shank=probe_decl.position_bearing_shank,
+            position_bearing_shank=(
+                None
+                if probe_decl.position_bearing_shank == "lowest"
+                else probe_decl.position_bearing_shank
+            ),
             calibrated=probe_decl.calibrated,
         )
     return PlanningState(

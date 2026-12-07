@@ -36,6 +36,7 @@ from aind_rutter.domain.plan import (
 from aind_rutter.domain.pose import (
     ProbePose,
     dialed_angles,
+    position_shank_number,
 )
 from aind_rutter.plan_io.plan_set import PlanSet
 from aind_rutter.render.adapter import RendererAdapter
@@ -55,6 +56,15 @@ from aind_rutter.web.materials import (
 )
 from aind_rutter.web.plan_sets import PlanSetMixin
 from aind_rutter.web.readouts import ReadoutsMixin
+
+# The shank selector's value for "the lowest tip", the shank parallax calibrates.
+LOWEST_SHANK = 0
+
+
+def _shank_options(n_shanks: int) -> list[dict[str, object]]:
+    return [{"title": "Lowest (calibrated)", "value": LOWEST_SHANK}] + [
+        {"title": str(i), "value": i} for i in range(1, n_shanks + 1)
+    ]
 
 
 def _as_float(value) -> float | None:
@@ -202,8 +212,8 @@ class TrameController(
             # Number of shanks for the current probe (1 for single-shank
             # kinds, 4 for quadbase). Drives the shank-selector
             # dropdown's items list and visibility.
-            state.probe_shank_options = [1]
-            state.probe_position_bearing_shank = 1
+            state.probe_shank_options = _shank_options(1)
+            state.probe_position_bearing_shank = 0
 
             # Keyboard fan-out:
             # ``state.kb_event`` is set by the JS keydown listener to a
@@ -413,12 +423,13 @@ class TrameController(
                 idx = int(state.probe_position_bearing_shank)
             except (TypeError, ValueError):
                 return
+            shank = None if idx == LOWEST_SHANK else idx
             plan = self.store.state.probes.get(state.probe)
-            if plan is None or plan.position_bearing_shank == idx:
+            if plan is None or plan.position_bearing_shank == shank:
                 return
             self.store.dispatch(
                 SetProbePositionBearingShank(
-                    name=state.probe, position_bearing_shank=idx
+                    name=state.probe, position_bearing_shank=shank
                 )
             )
 
@@ -633,7 +644,7 @@ class TrameController(
         R = pose.transform().rotation
 
         tips_local = self._shank_tips_local(f"probe:{plan.kind}")
-        pb_idx = max(0, int(plan.position_bearing_shank) - 1)
+        pb_idx = position_shank_number(plan.position_bearing_shank, R, tips_local) - 1
         if len(tips_local) > 0:
             pb_local = np.asarray(
                 tips_local[min(pb_idx, len(tips_local) - 1)], dtype=np.float64
@@ -865,8 +876,10 @@ class TrameController(
             if plan.target_key:
                 state.target = plan.target_key
             state.probe_kind = plan.kind
-            state.probe_shank_options = list(range(1, n_shanks + 1))
-            state.probe_position_bearing_shank = max(
-                1, min(n_shanks, int(plan.position_bearing_shank))
+            state.probe_shank_options = _shank_options(n_shanks)
+            state.probe_position_bearing_shank = (
+                LOWEST_SHANK
+                if plan.position_bearing_shank is None
+                else max(1, min(n_shanks, int(plan.position_bearing_shank)))
             )
         self._refresh_readouts(state, state.probe)

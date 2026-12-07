@@ -103,11 +103,10 @@ class ProbePlan:
     # Structure names for the target, then each ``also_record`` entry; empty
     # when the probe is named after its one structure.
     regions: Tuple[str, ...] = ()
-    # The shank whose tip is the kinematic pivot (1-indexed). Drives
-    # which shank's tip lands at the inline target, which shank's RAS
-    # is shown in the readout, and along which shank brain-surface
-    # depth is measured. See ``ProbeDeclModel.position_bearing_shank``.
-    position_bearing_shank: int = 1
+    # The shank (1-based position) whose tip the calibration reads, the readout
+    # shows and the rig export hands over as NewScale; ``None`` is whichever
+    # tip sits lowest, the one parallax calibrates.
+    position_bearing_shank: Optional[int] = None
     # calibration policy
     calibrated: bool = (
         False  # if True and calibration exists → AP/ML come from calibration

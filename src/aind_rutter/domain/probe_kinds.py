@@ -109,6 +109,14 @@ def recording_center_local_for_kind(kind: str) -> NDArray[np.floating]:
     return geom.array_center_local
 
 
+def shank_tips_local(kind: str) -> NDArray[np.floating]:
+    """Each shank's tip in the probe frame, shank 1 at the origin."""
+    geom = RECORDING_GEOMETRY.get(kind)
+    if geom is None:
+        raise ValueError(f"no recording geometry for probe kind {kind!r}")
+    return np.array([[0.0, i * geom.shank_pitch_mm, 0.0] for i in range(geom.n_shanks)])
+
+
 def pivot_from_shank_tips(shank_tips_local, center_mm: float) -> NDArray[np.floating]:
     """The kinematic pivot in the probe's local frame.
 

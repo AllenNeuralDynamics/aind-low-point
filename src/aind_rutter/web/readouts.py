@@ -20,6 +20,7 @@ from aind_rutter.domain.pose import (
     ProbePose,
     detect_shank_tips_local,
     named_shank_tip_world,
+    position_shank_number,
 )
 from aind_rutter.domain.rig import probe_rotation
 from aind_rutter.plan_io.rig_export import depth_along_probe_axis
@@ -49,11 +50,12 @@ class ReadoutsMixin:
         # ``pose.tip`` is the world position of the canonical-local
         # origin (= shank-1 in the AIND canonicalization); the named
         # shank's tip is offset by ``R @ shank_tips_local[N-1]``.
+        tips_local = self._shank_tips_local(probe_asset_key(plan.kind))
         named_world_lps = named_shank_tip_world(
             pose.tip,
             R,
-            self._shank_tips_local(probe_asset_key(plan.kind)),
-            plan.position_bearing_shank,
+            tips_local,
+            position_shank_number(plan.position_bearing_shank, R, tips_local),
         )
         tip_ras = convert_coordinate_system(named_world_lps, "LPS", "RAS")
         tip_str = f"{tip_ras[0]:+.2f}, {tip_ras[1]:+.2f}, {tip_ras[2]:+.2f} mm"
@@ -232,16 +234,13 @@ class ReadoutsMixin:
                 self.store.state, probe_name, catalog=self.assets
             )
             tips_local = self._shank_tips_local(f"probe:{plan.kind}")
-            pb_idx = max(0, int(plan.position_bearing_shank) - 1)
-            if len(tips_local) > 0:
-                pb_local = np.asarray(
-                    tips_local[min(pb_idx, len(tips_local) - 1)],
-                    dtype=np.float64,
-                )
-            else:
-                pb_local = np.zeros(3, dtype=np.float64)
             R = pose.transform().rotation
-            pb_world = np.asarray(pose.tip, dtype=np.float64) + R @ pb_local
+            pb_world = named_shank_tip_world(
+                pose.tip,
+                R,
+                tips_local,
+                position_shank_number(plan.position_bearing_shank, R, tips_local),
+            )
             ns = lps_to_newscale(pb_world, cal)
             return (True, is_cal, f"{ns[0]:.3f}", f"{ns[1]:.3f}", f"{ns[2]:.3f}")
         except Exception:

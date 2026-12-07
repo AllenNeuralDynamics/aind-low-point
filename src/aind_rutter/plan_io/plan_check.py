@@ -19,12 +19,8 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.optimize import minimize
 
-from aind_rutter.plan_io.insertion_tracks import (
-    Line,
-    best_hole,
-    lines_clearance,
-    shank_tips_local,
-)
+from aind_rutter.domain.probe_kinds import shank_tips_local
+from aind_rutter.plan_io.insertion_tracks import Line, best_hole, lines_clearance
 
 
 def probe_lines(

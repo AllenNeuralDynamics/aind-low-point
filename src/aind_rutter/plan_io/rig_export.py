@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import replace
 from datetime import datetime
 from typing import Any, Optional
@@ -15,6 +16,9 @@ from aind_rutter.domain.plan import PlanningState
 from aind_rutter.domain.pose import ProbePose
 from aind_rutter.domain.rig import probe_rotation
 from aind_rutter.domain.scene import Scene
+
+# Below this spread in height the lowest shank tip is too close to call.
+LEVEL_ROW_MM = 0.03
 
 
 def reorder_plan_for_rig(
@@ -125,6 +129,8 @@ def export_plan_geometry(
         detect_shank_tips_local,
         dialed_angles,
         named_shank_tip_world,
+        position_shank_number,
+        shank_height_spread_mm,
     )
 
     # A catalog with no scene means the brain is authored directly in LPS.
@@ -149,9 +155,17 @@ def export_plan_geometry(
             if spec is not None and spec.mesh is not None
             else np.zeros((0, 3), dtype=np.float64)
         )
-        tip_lps = named_shank_tip_world(
-            pose.tip, R, local_tips, plan.position_bearing_shank
-        )
+        shank = position_shank_number(plan.position_bearing_shank, R, local_tips)
+        if (
+            plan.position_bearing_shank is None
+            and shank_height_spread_mm(R, local_tips) < LEVEL_ROW_MM
+        ):
+            warnings.warn(
+                f"{name}: its shank tips sit within {LEVEL_ROW_MM} mm of level, "
+                f"so parallax may have calibrated either end, not shank {shank}",
+                stacklevel=2,
+            )
+        tip_lps = named_shank_tip_world(pose.tip, R, local_tips, shank)
         tip_ras = convert_coordinate_system(tip_lps, "LPS", "RAS")
 
         target_ras = None
@@ -198,7 +212,10 @@ def export_plan_geometry(
             },
             "offsets_RA_mm": [-float(plan.offsets_LP[0]), -float(plan.offsets_LP[1])],
             "past_target_mm": float(plan.past_target_mm),
-            "position_bearing_shank": int(plan.position_bearing_shank),
+            "position_bearing_shank": shank,
+            "position_bearing_shank_rule": (
+                "lowest" if plan.position_bearing_shank is None else "named"
+            ),
             "tip_RAS_mm": [float(c) for c in tip_ras],
             "depth_from_brain_surface_mm": depth,
         }

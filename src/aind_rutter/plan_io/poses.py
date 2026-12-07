@@ -54,7 +54,11 @@ def plan_from_poses(plan: PlanningModel, poses: Mapping[str, Any]) -> PlanningMo
             "spin": float(angles["spin"]),
             "offsets_RA": [float(v) for v in pose["offsets_RA_mm"]],
             "past_target_mm": float(pose["past_target_mm"]),
-            "position_bearing_shank": int(pose["position_bearing_shank"]),
+            "position_bearing_shank": (
+                "lowest"
+                if pose.get("position_bearing_shank_rule") == "lowest"
+                else int(pose["position_bearing_shank"])
+            ),
             "target": _target(decl.target, pose["target"]),
         }
         if "newscale_tip_mm" not in pose:

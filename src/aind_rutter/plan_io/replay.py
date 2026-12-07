@@ -86,7 +86,11 @@ def apply_plan_model_to_state(plan: PlanningModel, store: "PlanStore") -> list[s
         store.dispatch(
             SetProbePositionBearingShank(
                 name=name,
-                position_bearing_shank=int(decl.position_bearing_shank),
+                position_bearing_shank=(
+                    None
+                    if decl.position_bearing_shank == "lowest"
+                    else int(decl.position_bearing_shank)
+                ),
             )
         )
         if "calibrated" in decl.model_fields_set:

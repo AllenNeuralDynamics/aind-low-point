@@ -85,7 +85,11 @@ def planning_state_to_plan_model(
             regions=orig_decl.regions if orig_decl else [],
             past_target_mm=plan.past_target_mm,
             offsets_RA=[-plan.offsets_LP[0], -plan.offsets_LP[1]],
-            position_bearing_shank=plan.position_bearing_shank,
+            position_bearing_shank=(
+                "lowest"
+                if plan.position_bearing_shank is None
+                else plan.position_bearing_shank
+            ),
             calibrated=plan.calibrated,
             auto_scene=orig_decl.auto_scene if orig_decl else True,
             scene_tags=orig_decl.scene_tags if orig_decl else ["probe", "dynamic"],

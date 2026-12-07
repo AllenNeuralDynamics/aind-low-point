@@ -4,6 +4,8 @@
 Each reading is a NewScale tip position of a calibrated probe at one hole:
 ``in`` the hole, where the tip lies on the bore's axis within its channel, or
 ``pointing`` at it, where the probe's line passes through the channel's middle.
+A multi-shank probe's reading is its calibrated (lowest) tip, but the centre
+of its shank row is what was held on the hole, so the reading moves there.
 The readings fit a rigid move of the implant from where the config puts it: a
 translation, and each rotation the readings' geometry fixes well enough. What
 they leave undetermined is reported and held at the config's placement: one
@@ -31,7 +33,7 @@ from __future__ import annotations
 import re
 import sys
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -144,6 +146,53 @@ def place_readings(
                 down / np.linalg.norm(down),
             )
         )
+    return out
+
+
+def probe_shanks(
+    cfg: Any, kinds: Sequence[str] = (), spins: Sequence[str] = ()
+) -> dict[str, tuple[str, float]]:
+    """Each calibration code's probe kind and spin: the config's probe on it,
+    then ``CODE=VALUE`` overrides."""
+    out = {
+        code: (cfg.plan.probes[name].kind, float(cfg.plan.probes[name].spin))
+        for name, code in cfg.plan.calibrations.probe_to_code.items()
+        if name in cfg.plan.probes
+    }
+    for text in kinds:
+        code, _, kind = text.partition("=")
+        out[code] = (kind, out.get(code, ("", 0.0))[1])
+    for text in spins:
+        code, _, deg = text.partition("=")
+        if code not in out:
+            raise ValueError(f"--spin {text}: no kind for {code}; give --kind too")
+        out[code] = (out[code][0], float(deg))
+    return out
+
+
+def at_row_centres(
+    placed: Sequence[Placed],
+    bank: Mapping[str, Any],
+    shanks: Mapping[str, tuple[str, float]],
+) -> list[Placed]:
+    """Each multi-shank reading moved from its calibrated tip to the centre of
+    its shank row; a code with no known kind reads as single-shank."""
+    from aind_mri_utils.reticle_calibrations import find_probe_angle
+
+    from aind_rutter.domain.pose import offsets_from_lowest_tip
+    from aind_rutter.domain.probe_kinds import shank_tips_local
+    from aind_rutter.domain.rig import probe_rotation
+
+    out = []
+    for p in placed:
+        if p.code not in shanks:
+            out.append(p)
+            continue
+        kind, spin = shanks[p.code]
+        ap, ml = find_probe_angle(bank[p.code].rotation)
+        R = probe_rotation(ap, ml, spin)
+        centre = offsets_from_lowest_tip(R, shank_tips_local(kind)).mean(axis=0)
+        out.append(replace(p, tip=p.tip + centre))
     return out
 
 
@@ -411,6 +460,17 @@ class Args:
     """``PROBE:HOLE:X,Y,Z`` for a tip above a hole, the probe aimed at its
     middle; repeatable."""
 
+    aim: Literal["centre", "calibrated"] = "centre"
+    """What a multi-shank probe held on the hole: the centre of its shank row,
+    or the tip its calibration reads (the lowest)."""
+
+    kind: Annotated[tuple[str, ...], tyro.conf.UseAppendAction] = ()
+    """``CODE=KIND`` for a probe that was not the kind the config gives it;
+    repeatable."""
+
+    spin: Annotated[tuple[str, ...], tyro.conf.UseAppendAction] = ()
+    """``CODE=DEG`` for a probe whose spin was not the config's; repeatable."""
+
     units: Literal["um", "mm"] = "um"
     """Units of the NewScale coordinates."""
 
@@ -469,6 +529,8 @@ def run(args: Args) -> None:
     cfg = ConfigModel.from_yaml(args.config, locator)
     bank = load_calibration_bank(cfg.plan.calibrations, cfg.plan.reticles)
     placed = place_readings(readings, bank, cfg.plan.calibrations.probe_to_code)
+    if args.aim == "centre":
+        placed = at_row_centres(placed, bank, probe_shanks(cfg, args.kind, args.spin))
     bores = configured_bores(args.holes, cfg)
     unknown = sorted({r.hole for r in readings} - set(bores))
     if unknown:
