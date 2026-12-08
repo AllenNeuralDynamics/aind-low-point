@@ -542,7 +542,7 @@ class Phase2Settings(PipelineSettings):
 
 # Recorded fields that describe a run rather than the problem it solved, which
 # a run solving its handoff again sets for itself.
-_RUN_FIELDS = frozenset(
+RUN_FIELDS = frozenset(
     {
         "config",
         "paths",
@@ -586,7 +586,7 @@ def resolve_settings(
         k: v
         for k, v in recorded.items()
         if k in names
-        and k not in _RUN_FIELDS
+        and k not in RUN_FIELDS
         and k not in given
         and f"RUTTER_{k.upper()}" not in env
     }
@@ -595,13 +595,13 @@ def resolve_settings(
     changed = {
         k: (v, now[k])
         for k, v in recorded.items()
-        if k in names and k not in _RUN_FIELDS and v != now[k]
+        if k in names and k not in RUN_FIELDS and v != now[k]
     }
     # A field newer than the handoff is compared with its default.
     default = Phase2Settings.model_construct().model_dump(mode="json")
     changed |= {
         k: ("unrecorded", now[k])
         for k in names
-        if k not in recorded and k not in _RUN_FIELDS and now[k] != default[k]
+        if k not in recorded and k not in RUN_FIELDS and now[k] != default[k]
     }
     return settings, changed

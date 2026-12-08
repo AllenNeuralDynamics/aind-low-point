@@ -12,7 +12,7 @@ from collections.abc import Mapping
 import numpy as np
 
 from aind_rutter.optimization.geometry.holes import threading_margin_mm
-from aind_rutter.optimization.pipeline.records import Phase2ResultRecord
+from aind_rutter.optimization.pipeline.records import Phase2ResultRecord, ProbeToHole
 from aind_rutter.optimization.pipeline.settings import Phase2Settings
 
 
@@ -118,3 +118,35 @@ def handoff_config(settings: Phase2Settings) -> dict[str, object]:
         # Read from the environment below the settings layer, so recorded here.
         "threading_margin_mm": threading_margin_mm(settings.thread_shank == "corners"),
     }
+
+
+def similarity(a: ProbeToHole, b: ProbeToHole) -> float:
+    """Fraction of probes two plans put in the same hole."""
+    keys = set(a) | set(b)
+    same = sum(1 for k in keys if a.get(k) == b.get(k))
+    return same / max(len(keys), 1)
+
+
+def mmr_rank(rows: list[Phase2ResultRecord], lam: float) -> list[Phase2ResultRecord]:
+    """Greedy MMR: coverage primary, penalize similarity to picked."""
+    pool = list(rows)
+    if not pool:
+        return []
+    cmax = max(r["coverage"] for r in pool)
+    cmin = min(r["coverage"] for r in pool)
+    span = max(cmax - cmin, 1e-9)
+    picked: list[Phase2ResultRecord] = []
+    while pool:
+        if not picked:
+            best = max(pool, key=lambda r: r["coverage"])
+        else:
+
+            def score(r):
+                cn = (r["coverage"] - cmin) / span
+                sim = max(similarity(r["hole"], p["hole"]) for p in picked)
+                return cn - lam * sim
+
+            best = max(pool, key=score)
+        picked.append(best)
+        pool.remove(best)
+    return picked

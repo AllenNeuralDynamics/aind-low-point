@@ -858,6 +858,19 @@ compared separately and is not inherited.
 skipping Phase 1 and its caches. Unchanged, a solve from the solved pose
 returns the plan it started from, so what moves is what the new config asks.
 
+Splitting Phase 2 Across Machines
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Each candidate solves independently, so one cut can be spread over several
+machines. ``optimization.pipeline.shards`` chooses the cut once
+(``select_cut``, which runs the learned ranking), hands each machine a strided
+``shard`` of its ids through ``RUTTER_CANDIDATES_FILE``, and merges the shard
+handoffs with ``merge_handoffs``. The merge restores each record's rank in the
+cut and MMR-ranks the whole kept set again, since a shard ranks only its own,
+so the merged handoff is the one a single run over the cut writes. It refuses
+shards that solved different problems and a merge missing any candidate of the
+cut. The Code Ocean solver capsule is its one caller.
+
 
 Emit Plans
 ----------

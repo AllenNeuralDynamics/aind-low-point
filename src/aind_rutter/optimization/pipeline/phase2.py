@@ -83,6 +83,8 @@ from aind_rutter.optimization.pipeline.handoff import (  # noqa: E402
     best_alone_by_probe,
     classify_results,
     handoff_config,
+    mmr_rank,
+    similarity,
 )
 from aind_rutter.optimization.pipeline.payloads import (  # noqa: E402
     payload_kind,
@@ -100,7 +102,6 @@ from aind_rutter.optimization.pipeline.records import (  # noqa: E402
     Phase2InputRecord,
     Phase2Problem,
     Phase2ResultRecord,
-    ProbeToHole,
 )
 from aind_rutter.optimization.pipeline.selection import (  # noqa: E402
     check_pool_specs,
@@ -431,37 +432,6 @@ def _phase2_one(rec: Phase2InputRecord) -> Phase2ResultRecord:
     )
 
 
-def _similarity(a: ProbeToHole, b: ProbeToHole) -> float:
-    keys = set(a) | set(b)
-    same = sum(1 for k in keys if a.get(k) == b.get(k))
-    return same / max(len(keys), 1)
-
-
-def _mmr_rank(rows: list[Phase2ResultRecord], lam: float) -> list[Phase2ResultRecord]:
-    """Greedy MMR: coverage primary, penalize similarity to picked."""
-    pool = list(rows)
-    if not pool:
-        return []
-    cmax = max(r["coverage"] for r in pool)
-    cmin = min(r["coverage"] for r in pool)
-    span = max(cmax - cmin, 1e-9)
-    picked: list[Phase2ResultRecord] = []
-    while pool:
-        if not picked:
-            best = max(pool, key=lambda r: r["coverage"])
-        else:
-
-            def score(r):
-                cn = (r["coverage"] - cmin) / span
-                sim = max(_similarity(r["hole"], p["hole"]) for p in picked)
-                return cn - lam * sim
-
-            best = max(pool, key=score)
-        picked.append(best)
-        pool.remove(best)
-    return picked
-
-
 def _fmt(v: object, spec: str = "+.3f") -> str:
     """Format a possibly-None / NaN numeric for a progress line."""
     try:
@@ -753,7 +723,7 @@ def run(
     )
     feasible = classify_results(results, settings)
     payload: Phase2HandoffPayload = dict(
-        ranked=_mmr_rank(feasible, settings.mmr_lambda),
+        ranked=mmr_rank(feasible, settings.mmr_lambda),
         all=results,
         config=handoff_config(settings),
     )
@@ -809,7 +779,7 @@ def _print_report(payload: Phase2HandoffPayload, settings: Phase2Settings) -> No
     )
     print(f"{'#':>3} {'cand':>6} {'coverage':>9} {'fcl':>8} {'maxsim_prev':>11}")
     for i, r in enumerate(ranked):
-        sim = max(_similarity(r["hole"], p["hole"]) for p in ranked[:i]) if i else 0.0
+        sim = max(similarity(r["hole"], p["hole"]) for p in ranked[:i]) if i else 0.0
         print(
             f"{i + 1:>3} {r['idx']:>6} {r['coverage']:>9.3f} {r['fcl']:>+8.4f} "
             f"{sim:>11.2f}"
